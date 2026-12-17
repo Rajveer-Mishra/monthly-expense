@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hostel Expense Manager</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", Arial, sans-serif; background: #f2f5fa; color: #1f2937; }
+  header { background: #2f5fd0; color: #fff; text-align: center; padding: 22px 12px; }
+  header h1 { font-size: 26px; }
+  header p { font-size: 14px; opacity: .85; margin-top: 4px; }
+  main { max-width: 900px; margin: 20px auto; padding: 0 14px; }
+  .card { background: #fff; border-radius: 10px; padding: 18px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  h2 { font-size: 18px; margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 150px; }
+  label { font-size: 13px; color: #4b5563; display: block; margin-bottom: 4px; }
+  input, select { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+  button { padding: 10px 18px; background: #2f5fd0; color: #fff; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #244aa8; }
+  .add-btn { margin-top: 12px; width: 100%; }
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .box { text-align: center; padding: 14px; border-radius: 8px; background: #eef2fb; }
+  .box span { font-size: 13px; color: #4b5563; }
+  .box h3 { font-size: 22px; margin-top: 4px; }
+  .remaining h3 { color: #15803d; }
+  .remaining.over h3 { color: #b91c1c; }
+  .bar { height: 12px; background: #e5e7eb; border-radius: 6px; margin-top: 14px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: #2f5fd0; transition: width .3s; }
+  .fill.over { background: #dc2626; }
+  .budget-row { align-items: flex-end; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+  th { background: #f8fafc; }
+  .del { background: #dc2626; padding: 5px 10px; font-size: 12px; }
+  .del:hover { background: #b91c1c; }
+  .empty { text-align: center; color: #6b7280; padding: 16px; }
+  .scroll { overflow-x: auto; }
+  footer { text-align: center; font-size: 13px; color: #6b7280; padding: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hostel Expense Manager</h1>
+  <p>Track your monthly spending and stay within budget</p>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Monthly Budget</h2>
+    <div class="row budget-row">
+      <div>
+        <label for="budget">Budget for this month (₹)</label>
+        <input type="number" id="budget" min="0" placeholder="e.g. 5000">
+      </div>
+      <div style="flex:0 0 auto"><button onclick="setBudget()">Set Budget</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="summary">
+      <div class="box"><span>Budget</span><h3 id="sBudget">₹0</h3></div>
+      <div class="box"><span>Total Spent</span><h3 id="sSpent">₹0</h3></div>
+      <div class="box remaining" id="remBox"><span>Remaining</span><h3 id="sRemaining">₹0</h3></div>
+    </div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Add Expense</h2>
+    <div class="row">
+      <div><label for="desc">Description</label><input type="text" id="desc" placeholder="e.g. Mess extra, Auto fare"></div>
+      <div><label for="amount">Amount (₹)</label><input type="number" id="amount" min="1" placeholder="e.g. 120"></div>
+      <div>
+        <label for="category">Category</label>
+        <select id="category">
+          <option>Food</option>
+          <option>Travel</option>
+          <option>Stationery</option>
+          <option>Laundry</option>
+          <option>Recharge</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div><label for="date">Date</label><input type="date" id="date"></div>
+    </div>
+    <button class="add-btn" onclick="addExpense()">Add Expense</button>
+  </div>
+
+  <div class="card">
+    <h2>Expense List</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Action</th></tr>
+        </thead>
+        <tbody id="list"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<footer>Hostel Expense Manager &copy; 2026</footer>
+
+<script>
+  var expenses = [];
+  var budget = 0;
+
+  function load() {
+    try {
+      expenses = JSON.parse(localStorage.getItem("hem_expenses")) || [];
+      budget = Number(localStorage.getItem("hem_budget")) || 0;
+    } catch (e) {
+      expenses = [];
+      budget = 0;
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem("hem_expenses", JSON.stringify(expenses));
+      localStorage.setItem("hem_budget", budget);
+    } catch (e) {}
+  }
+
+  function setBudget() {
+    var val = Number(document.getElementById("budget").value);
+    if (!val || val <= 0) { alert("Please enter a valid budget."); return; }
+    budget = val;
+    save();
+    render();
+  }
+
+  function addExpense() {
+    var desc = document.getElementById("desc").value.trim();
+    var amount = Number(document.getElementById("amount").value);
+    var category = document.getElementById("category").value;
+    var date = document.getElementById("date").value;
+
+    if (!desc || !amount || amount <= 0 || !date) {
+      alert("Please fill in description, amount and date.");
+      return;
+    }
+    expenses.push({ id: Date.now(), desc: desc, amount: amount, category: category, date: date });
+    expenses.sort(function (a, b) { return b.date.localeCompare(a.date); });
+    save();
+    document.getElementById("desc").value = "";
+    document.getElementById("amount").value = "";
+    render();
+  }
+
+  function deleteExpense(id) {
+    expenses = expenses.filter(function (e) { return e.id !== id; });
+    save();
+    render();
+  }
+
+  function esc(s) {
+    var d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function render() {
+    var spent = expenses.reduce(function (sum, e) { return sum + e.amount; }, 0);
+    var remaining = budget - spent;
+
+    document.getElementById("sBudget").textContent = "₹" + budget;
+    document.getElementById("sSpent").textContent = "₹" + spent;
+    document.getElementById("sRemaining").textContent = "₹" + remaining;
+    document.getElementById("remBox").classList.toggle("over", remaining < 0);
+
+    var pct = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
+    var fill = document.getElementById("fill");
+    fill.style.width = pct + "%";
+    fill.classList.toggle("over", budget > 0 && spent > budget);
+
+    var list = document.getElementById("list");
+    if (expenses.length === 0) {
+      list.innerHTML = '<tr><td colspan="5" class="empty">No expenses added yet.</td></tr>';
+      return;
+    }
+    list.innerHTML = expenses.map(function (e) {
+      return "<tr><td>" + esc(e.date) + "</td><td>" + esc(e.desc) + "</td><td>" + esc(e.category) +
+             "</td><td>₹" + e.amount + '</td><td><button class="del" onclick="deleteExpense(' + e.id + ')">Delete</button></td></tr>';
+    }).join("");
+  }
+
+  document.getElementById("date").valueAsDate = new Date();
+  load();
+  if (budget) document.getElementById("budget").value = budget;
+  render();
+</script>
+</body>
+</html>
